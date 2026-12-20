@@ -74,7 +74,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $DATEIEN --clobber
           else
-            gh release create "$TAG" $DATEIEN --title "Rosenweg Lesezeichen $VERSION" \
+            gh release create "$TAG" $DATEIEN --latest=false --title "Rosenweg Lesezeichen $VERSION" \
               --notes "Browser-Erweiterung fuer Firefox (XPI, unsigniert: Signatur kommt von AMO) und Chromium/Chrome/Edge (ZIP fuer die Stores). Anleitung: erweiterung/README.md"
           fi
 
