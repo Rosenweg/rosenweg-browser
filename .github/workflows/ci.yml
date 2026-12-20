@@ -1,5 +1,7 @@
 # Rosenweg-CI: bauen, Unit-Tests (kern: Lesezeichen-Abgleich, Adressleiste), Android-Lint und detekt
 # bei jedem PR auf main und bei jedem Push auf main.
+# Erweiterung "Rosenweg Lesezeichen" (erweiterung/): eigener Job mit Node (lint, Typen, Tests, Bau),
+# nur wenn sich unter erweiterung/ etwas geaendert hat; die Android-Jobs laufen dafuer nicht.
 # Ohne Rosenweg-Bibliotheken: GeckoView kommt von maven.mozilla.org, der Rest von Google/Maven Central.
 # Lint und detekt laufen mit den Baselines im Repo; neue Funde sind echte Funde.
 # Fuer Branch-Schutz genuegt der Check "CI / ci-gate".
@@ -39,6 +41,7 @@ jobs:
     needs: wahl
     outputs:
       run_ci: ${{ github.event_name != 'pull_request' || steps.filter.outputs.code == 'true' }}
+      erweiterung: ${{ github.event_name == 'workflow_dispatch' || steps.erweiterung.outputs.erweiterung == 'true' }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
         if: github.event_name == 'pull_request'
@@ -53,6 +56,18 @@ jobs:
               - '!fastlane/**'
               - '!graphics/**'
               - '!LICENSE'
+              - '!erweiterung/**'
+              - '!.github/workflows/erweiterung.yml'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: github.event_name == 'push'
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+        if: github.event_name != 'workflow_dispatch'
+        id: erweiterung
+        with:
+          filters: |
+            erweiterung:
+              - 'erweiterung/**'
+              - '.github/workflows/ci.yml'
 
   wrapper-validation:
     needs: [changes, wahl]
@@ -127,13 +142,50 @@ jobs:
             **/detekt-baseline.xml
           if-no-files-found: ignore
 
+  # Browser-Erweiterung (Firefox + Chromium): Node LTS, npm ci, ESLint, tsc, vitest, esbuild
+  erweiterung:
+    name: erweiterung
+    needs: [changes, wahl]
+    if: needs.changes.outputs.erweiterung == 'true'
+    runs-on: ${{ fromJSON(needs.wahl.outputs.linux) }}
+    defaults:
+      run:
+        working-directory: erweiterung
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: erweiterung/package-lock.json
+      - name: Abhaengigkeiten
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Typpruefung
+        run: npm run typpruefung
+      - name: Tests
+        run: npm test
+      - name: Bauen (Firefox + Chromium)
+        run: npm run bauen
+      - name: Pakete
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: erweiterung
+          path: |
+            erweiterung/dist/*.xpi
+            erweiterung/dist/*.zip
+          if-no-files-found: error
+
   ci-gate:
     if: always()
     runs-on: ${{ fromJSON(needs.wahl.outputs.linux) }}
-    needs: [changes, wrapper-validation, build, lint, detekt, wahl]
+    needs: [changes, wrapper-validation, build, lint, detekt, erweiterung, wahl]
     steps:
       - name: Alle Pruefungen gruen?
         run: |
+          echo "erweiterung: ${{ needs.erweiterung.result }}"
+          [[ "${{ needs.erweiterung.result }}" == "success" || "${{ needs.erweiterung.result }}" == "skipped" ]] || exit 1
           echo "run_ci: ${{ needs.changes.outputs.run_ci }}"
           echo "wrapper-validation: ${{ needs.wrapper-validation.result }}"
           echo "build + test: ${{ needs.build.result }}"

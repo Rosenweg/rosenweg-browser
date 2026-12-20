@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="de-CH">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rosenweg Lesezeichen</title>
+    <link rel="stylesheet" href="seite.css" />
+  </head>
+  <body>
+    <header>
+      <img src="symbole/symbol-48.png" width="32" height="32" alt="" />
+      <h1>Rosenweg Lesezeichen</h1>
+    </header>
+
+    <main>
+      <p id="status" role="status">…</p>
+      <p id="letzter" class="leise" hidden></p>
+      <p id="meldung" class="meldung" hidden></p>
+
+      <section id="frage" class="frage" hidden>
+        <p id="frage-text"></p>
+        <div class="knoepfe">
+          <button id="frage-ja" class="haupt" type="button"></button>
+          <button id="frage-nein" type="button"></button>
+        </div>
+      </section>
+
+      <div class="knoepfe">
+        <button id="anmelden" class="haupt" type="button" hidden>Mit Rosenweg anmelden</button>
+        <button id="abgleichen" class="haupt" type="button" hidden>Jetzt abgleichen</button>
+        <button id="abmelden" type="button" hidden>Abmelden</button>
+      </div>
+
+      <details id="mehr">
+        <summary>Einstellungen</summary>
+        <label for="name">Name dieses Rechners (erscheint im Portal bei den Nextcloud-Geräten)</label>
+        <div class="zeile">
+          <input id="name" type="text" maxlength="40" placeholder="z.B. Laptop Küche" />
+          <button id="name-speichern" type="button">Speichern</button>
+        </div>
+        <p class="leise">
+          Gleicht alle Lesezeichen dieses Browsers mit Nextcloud Bookmarks ab: Lesezeichenleiste,
+          Lesezeichen-Menü bzw. Weitere Lesezeichen und Mobil. Abgleich alle 5 Minuten und kurz nach
+          jeder Änderung. Gespeichert wird nur das Nextcloud-App-Passwort dieses Browsers.
+        </p>
+      </details>
+    </main>
+    <script src="seite.js" defer></script>
+  </body>
+</html>

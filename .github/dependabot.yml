@@ -46,3 +46,17 @@ updates:
       prefix: "chore"
       prefix-development: "chore"
       include: "scope"
+
+  # Browser-Erweiterung (erweiterung/): npm, woechentlich, alles in einem PR
+  - package-ecosystem: "npm"
+    directory: "/erweiterung"
+    schedule:
+      interval: "weekly"
+    groups:
+      erweiterung:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore"
+      prefix-development: "chore"
+      include: "scope"
