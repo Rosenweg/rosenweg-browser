@@ -3,6 +3,7 @@
 # erweiterung/package.json hochzaehlen und auf main mergen; der Tag muss dazu passen.
 # Baut XPI (Firefox) und ZIP (Chromium, Chrome, Edge) und haengt beide an ein GitHub-Release.
 #
+# Firefox: AMO signiert "unlisted" (ohne Store-Eintrag), sobald AMO_JWT_* gesetzt sind.
 # Store-Uploads sind vorbereitet, aber auskommentiert, bis die Konten und Schluessel stehen
 # (legt Stefan als Repo-Geheimnisse an):
 #   AMO (addons.mozilla.org):  AMO_JWT_ISSUER, AMO_JWT_SECRET   (Entwickler-Hub, API-Schluessel)
@@ -76,6 +77,24 @@ jobs:
             gh release create "$TAG" $DATEIEN --title "Rosenweg Lesezeichen $VERSION" \
               --notes "Browser-Erweiterung fuer Firefox (XPI, unsigniert: Signatur kommt von AMO) und Chromium/Chrome/Edge (ZIP fuer die Stores). Anleitung: erweiterung/README.md"
           fi
+
+      # Firefox ohne Store (Entscheid Stefan 20.12.2026): AMO signiert "unlisted", die signierte XPI
+      # kommt ans Release (Firefox installiert nur signierte Erweiterungen). Ohne Geheimnisse: Hinweis.
+      - name: AMO signieren (unlisted)
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::notice::AMO_JWT_ISSUER/AMO_JWT_SECRET fehlen - XPI bleibt unsigniert"; exit 0
+          fi
+          git -C .. archive --format=zip -o "$PWD/dist/quelltext.zip" HEAD erweiterung
+          npx --yes web-ext@10.10.0 sign --channel=unlisted --source-dir=dist/firefox \
+            --upload-source-code=dist/quelltext.zip --artifacts-dir=dist/signiert --approval-timeout=900000
+          SIGNIERT=$(ls dist/signiert/*.xpi | head -n 1)
+          cp "$SIGNIERT" "dist/rosenweg-lesezeichen-$VERSION-firefox-signiert.xpi"
+          gh release upload "$TAG" "dist/rosenweg-lesezeichen-$VERSION-firefox-signiert.xpi" --clobber
 
       # ---------- Stores (vorbereitet, aktivieren sobald die Geheimnisse angelegt sind) ----------
       #
