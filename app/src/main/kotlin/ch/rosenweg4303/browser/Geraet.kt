@@ -36,7 +36,7 @@ object Geraet {
 
     /** Einstellungen der Person fuer diese App: (geaendert ms, JSON-Text) oder null. */
     fun einstellungenHolen(c: Context): Pair<Long, String>? {
-        val b = rufen(c, "einstellungen_holen", c.packageName) ?: return null
+        val b = rufen(c, "einstellungen_holen") ?: return null
         if (!b.containsKey("werte")) return null
         return b.getLong("geaendert") to b.getString("werte", "{}")
     }
@@ -46,10 +46,11 @@ object Geraet {
             putLong("geaendert", geaendert)
             putString("werte", werte)
         }
-        return rufen(c, "einstellungen_senden", c.packageName, extras)?.getBoolean("uebernommen") == true
+        return rufen(c, "einstellungen_senden", extras = extras)?.getBoolean("uebernommen") == true
     }
 
-    private fun rufen(c: Context, methode: String, arg: String? = null, extras: Bundle? = null): Bundle? = try {
+    // arg darf nie leer sein: ohne arg antwortet Geraet (AnlageProvider.call) mit einem leeren Bundle
+    private fun rufen(c: Context, methode: String, arg: String = c.packageName, extras: Bundle? = null): Bundle? = try {
         c.contentResolver.call(ANLAGE, methode, arg, extras)?.takeUnless { it.containsKey("fehler") }
     } catch (e: SecurityException) {
         // anders signiert (Debug-Bau) oder Recht fehlt: wie ohne Geraet
