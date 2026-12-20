@@ -60,7 +60,10 @@ Rechners kann man in den Einstellungen der Erweiterung setzen (gilt ab der näch
 
 ### Firefox
 
-1. Die Erweiterung „Rosenweg Lesezeichen“ auf addons.mozilla.org öffnen und **Zu Firefox hinzufügen**.
+1. Auf https://github.com/Rosenweg/rosenweg-browser/releases beim neuesten Release „Rosenweg Lesezeichen“
+   die Datei `rosenweg-lesezeichen-<version>-firefox-signiert.xpi` anklicken. Firefox fragt nach:
+   **Hinzufügen**. (Vorerst ohne Store: Mozilla signiert die Erweiterung, sie erscheint aber nicht auf
+   addons.mozilla.org. Entscheid 20.12.2026. Updates: neue Datei auf dieselbe Weise.)
 2. Die Berechtigungen bestätigen (Lesezeichen, Speicher, Zugriff auf die Rosenweg-Server).
 3. Es öffnet sich die Seite der Erweiterung: **Mit Rosenweg anmelden**, mit dem Rosenweg-Konto anmelden.
 4. Beim ersten Abgleich die Rückfrage mit **Zusammenführen** bestätigen.
@@ -69,6 +72,9 @@ Später: auf das Rosenweg-Symbol in der Symbolleiste klicken (Status, „Jetzt a
 Fehlt das Symbol: Erweiterungen-Knopf (Puzzleteil) → bei „Rosenweg Lesezeichen“ **An Symbolleiste anheften**.
 
 ### Chrome
+
+Vorerst nicht verfügbar: Chrome und Edge brauchen für die Anmeldung die feste Kennung aus dem Store,
+die Store-Einträge folgen später.
 
 1. „Rosenweg Lesezeichen“ im Chrome Web Store öffnen und **Hinzufügen** → **Erweiterung hinzufügen**.
 2. Puzzleteil-Symbol rechts oben → Stecknadel bei „Rosenweg Lesezeichen“ (Symbol anheften).
