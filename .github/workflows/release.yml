@@ -30,6 +30,8 @@ jobs:
       # Google Play: ein AAB (Play teilt selbst nach Prozessor), Entwurf in internal
       play: true
       play_aufgabe: ':app:bundleRelease'
+      # eigener Lauf ohne ABI-Splits (sonst bricht buildReleasePreBundle ab)
+      play_argumente: -ProsenwegPlay=true
       play_ordner: app/build/outputs/bundle/release
       # GeckoView ~90 MB je Prozessor-Typ: eine APK je Typ (arm64-v8a, armeabi-v7a), die Anlage
       # verteilt je Telefon die passende (Plan 3.7, Website pbx/README.md "Teil-APKs")

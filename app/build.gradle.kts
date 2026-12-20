@@ -48,7 +48,9 @@ android {
     // fuer Google Play teilt selbst.
     splits {
         abi {
-            isEnable = true
+            // Play-AAB baut ein eigener Gradle-Lauf mit -ProsenwegPlay=true: AGP kann Splits und
+            // Bundle mit shrinkResources nicht zusammen (issuetracker.google.com/402800800)
+            isEnable = !project.hasProperty("rosenwegPlay")
             reset()
             include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = false
