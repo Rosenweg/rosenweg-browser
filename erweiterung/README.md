@@ -107,9 +107,16 @@ Authentik eingetragen ist (siehe unten); die Id hängt vom Ordner ab, ausser man
 ## Stationen und Domänen-PCs
 
 Auf den Linux-Stationen und den Windows-Rechnern der Domäne wird die Erweiterung zwangsweise
-installiert: Richtlinie `ExtensionInstallForcelist` mit der Id aus dem Chrome Web Store (oder eigener
-`update_url`). Das gehört nach `os-stationen` (`roles/desktop/parts/65-browser.sh`) bzw. in die GPO
-und wird **hier nicht umgesetzt**. Damit die Anmeldung dort ohne Klick geht, muss Chromium
+installiert, als eigene CRX ohne Store (Entscheid 20.12.2026):
+
+- feste Kennung `ceamikadobonmcbmnaooobmbabghnkkc` (Schlüssel: Repo-Geheimnis `ERWEITERUNG_CRX_SCHLUESSEL`,
+  der öffentliche Teil steht in `.github/workflows/erweiterung.yml`),
+- Richtlinie `ExtensionInstallForcelist`:
+  `ceamikadobonmcbmnaooobmbabghnkkc;https://github.com/Rosenweg/rosenweg-browser/releases/download/erweiterung-aktuell/update.xml`
+- jedes Release `erweiterung-v*` hängt die CRX an und erneuert `update.xml` am Vorab-Release
+  `erweiterung-aktuell`; Chromium holt Updates von selbst.
+
+Die Richtlinie setzt `os-stationen` (`roles/desktop/parts/65-browser.sh`) bzw. die GPO. Damit die Anmeldung dort ohne Klick geht, muss Chromium
 Kerberos für `authentik.rosenweg4303.ch` erlauben (`AuthServerAllowlist`, bei den Stationen schon
 gesetzt): die Erweiterung versucht beim Start ohne Zugang eine stille Anmeldung (nur Chromium).
 
@@ -120,6 +127,7 @@ Jedes Linux-Konto hat sein eigenes Browserprofil; die Erweiterung hält nur die 
 - Authentik, Anwendung `rosenweg-apps`, Weiterleitungen (strikt):
   - Firefox: `https://82c2c245558048646ebe1932b613821578dc6b61.extensions.allizom.org/`
     (SHA-1 der Erweiterungs-Id `lesezeichen@rosenweg4303.ch`, bleibt fest),
+  - Stationen/Domäne (eigene CRX): `https://ceamikadobonmcbmnaooobmbabghnkkc.chromiumapp.org/`,
   - Chrome Web Store: `https://<id>.chromiumapp.org/` mit der Id, die der Store vergibt,
   - Edge Add-ons: `https://<id>.chromiumapp.org/` mit der Id von Edge (eine andere als bei Chrome).
 - Die PBX nimmt die Authentik-Tokens von `rosenweg-apps` schon an; kein neuer Server-Code.
