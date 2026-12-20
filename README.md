@@ -22,6 +22,7 @@ Lesezeichen.
 |---|---|
 | `kern/` | reines Kotlin (JVM): Modell, REST-Client für Nextcloud Bookmarks, Abgleich mit Liste offener Änderungen, Speicherformat, Adressleiste. Tests gegen eine Bookmarks-Attrappe |
 | `app/` | Android-App: GeckoView, Tabs, Dialoge der Websites, Rechte, Downloads, Anbindung an Rosenweg Gerät (`Geraet.kt`, `Sitzung.kt`) |
+| `erweiterung/` | Browser-Erweiterung „Rosenweg Lesezeichen“ für Firefox und Chromium/Chrome/Edge (TypeScript, Manifest V3): gleicht die Lesezeichen am Desktop und auf den Stationen ab, siehe `erweiterung/README.md` |
 
 Schnittstelle zu Rosenweg Gerät (`content://ch.rosenweg4303.telefon.anlage`, nur gleiche
 Signatur): `nextcloud_konto`, `angemeldet`, `einstellungen_holen`/`einstellungen_senden`;

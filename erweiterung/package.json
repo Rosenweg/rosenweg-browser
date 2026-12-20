@@ -1,0 +1,34 @@
+{
+  "name": "rosenweg-lesezeichen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rosenweg Lesezeichen: gleicht die Lesezeichen des Browsers mit Nextcloud Bookmarks ab (Firefox, Chromium, Chrome, Edge)",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "bauen": "node bau.mjs",
+    "symbole": "sh symbole.sh",
+    "lint": "eslint .",
+    "typpruefung": "tsc --noEmit",
+    "test": "vitest run",
+    "pruefen": "npm run lint && npm run typpruefung && npm test && npm run bauen"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/chrome": "0.3.10",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "fflate": "0.8.4",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}
