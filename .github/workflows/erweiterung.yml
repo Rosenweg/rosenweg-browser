@@ -1,0 +1,123 @@
+# Release der Browser-Erweiterung "Rosenweg Lesezeichen" (erweiterung/, Plan 4.3).
+# Ausloeser: Tag erweiterung-v<version>, z.B. erweiterung-v0.1.0. Vorher "version" in
+# erweiterung/package.json hochzaehlen und auf main mergen; der Tag muss dazu passen.
+# Baut XPI (Firefox) und ZIP (Chromium, Chrome, Edge) und haengt beide an ein GitHub-Release.
+#
+# Store-Uploads sind vorbereitet, aber auskommentiert, bis die Konten und Schluessel stehen
+# (legt Stefan als Repo-Geheimnisse an):
+#   AMO (addons.mozilla.org):  AMO_JWT_ISSUER, AMO_JWT_SECRET   (Entwickler-Hub, API-Schluessel)
+#   Chrome Web Store:          CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN, CWS_PUBLISHER_ID, CWS_ITEM_ID
+#   Edge Add-ons:              EDGE_CLIENT_ID, EDGE_API_KEY, EDGE_PRODUCT_ID   (Partner Center, Publish API)
+name: Erweiterung
+
+on:
+  push:
+    tags: ["erweiterung-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Vorhandener Tag erweiterung-v<version> (nochmals bauen und anhaengen)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: erweiterung-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  wahl:
+    uses: Rosenweg/rosenweg-basis/.github/workflows/runner-wahl.yml@main
+    secrets:
+      PAKETE_APP_ID: ${{ secrets.PAKETE_APP_ID }}
+      PAKETE_APP_KEY: ${{ secrets.PAKETE_APP_KEY }}
+
+  release:
+    needs: wahl
+    runs-on: ${{ fromJSON(needs.wahl.outputs.linux) }}
+    defaults:
+      run:
+        working-directory: erweiterung
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: erweiterung/package-lock.json
+
+      - name: Tag passt zur Version?
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          [[ "$TAG" == "erweiterung-v$VERSION" ]] || { echo "::error::Tag $TAG passt nicht zu package.json $VERSION"; exit 1; }
+
+      - name: Pruefen und bauen
+        run: |
+          npm ci
+          npm run lint
+          npm run typpruefung
+          npm test
+          npm run bauen
+
+      - name: GitHub-Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATEIEN="dist/rosenweg-lesezeichen-$VERSION-firefox.xpi dist/rosenweg-lesezeichen-$VERSION-chromium.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $DATEIEN --clobber
+          else
+            gh release create "$TAG" $DATEIEN --title "Rosenweg Lesezeichen $VERSION" \
+              --notes "Browser-Erweiterung fuer Firefox (XPI, unsigniert: Signatur kommt von AMO) und Chromium/Chrome/Edge (ZIP fuer die Stores). Anleitung: erweiterung/README.md"
+          fi
+
+      # ---------- Stores (vorbereitet, aktivieren sobald die Geheimnisse angelegt sind) ----------
+      #
+      # AMO: oeffentlicher Eintrag (Plan 4.3). Der Code ist mit esbuild gebuendelt, darum verlangt
+      # Mozilla den Quelltext dazu (git archive des Ordners erweiterung/).
+      # - name: AMO hochladen
+      #   env:
+      #     WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+      #     WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+      #   run: |
+      #     git -C .. archive --format=zip -o "$PWD/dist/quelltext.zip" HEAD erweiterung
+      #     npx --yes web-ext sign --channel=listed --source-dir=dist/firefox \
+      #       --upload-source-code=dist/quelltext.zip --approval-timeout=0
+      #
+      # Chrome Web Store (API v2): Paket hochladen und zur Pruefung einreichen.
+      # - name: Chrome Web Store hochladen
+      #   env:
+      #     CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+      #     CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+      #     CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+      #     CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+      #     CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+      #   run: |
+      #     ZUGANG=$(curl -fsS https://oauth2.googleapis.com/token \
+      #       -d client_id="$CWS_CLIENT_ID" -d client_secret="$CWS_CLIENT_SECRET" \
+      #       -d refresh_token="$CWS_REFRESH_TOKEN" -d grant_type=refresh_token | jq -r .access_token)
+      #     BASIS="https://chromewebstore.googleapis.com"
+      #     curl -fsS -X POST -H "Authorization: Bearer $ZUGANG" -T "dist/rosenweg-lesezeichen-$VERSION-chromium.zip" \
+      #       "$BASIS/upload/v2/publishers/$CWS_PUBLISHER_ID/items/$CWS_ITEM_ID:upload"
+      #     curl -fsS -X POST -H "Authorization: Bearer $ZUGANG" \
+      #       "$BASIS/v2/publishers/$CWS_PUBLISHER_ID/items/$CWS_ITEM_ID:publish"
+      #
+      # Edge Add-ons (Publish API v1.1): Paket als Entwurf hochladen, dann veroeffentlichen.
+      # - name: Edge Add-ons hochladen
+      #   env:
+      #     EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+      #     EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+      #     EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+      #   run: |
+      #     BASIS="https://api.addons.microsoftedge.microsoft.com/v1/products/$EDGE_PRODUCT_ID/submissions"
+      #     KOPF=(-H "Authorization: ApiKey $EDGE_API_KEY" -H "X-ClientID: $EDGE_CLIENT_ID")
+      #     curl -fsS -X POST "${KOPF[@]}" -H "Content-Type: application/zip" \
+      #       --data-binary @"dist/rosenweg-lesezeichen-$VERSION-chromium.zip" "$BASIS/draft/package"
+      #     sleep 30   # Paket wird geprueft; Stand: GET $BASIS/draft/package/operations/<id>
+      #     curl -fsS -X POST "${KOPF[@]}" -d '{"notes":"Neue Fassung"}' "$BASIS"
