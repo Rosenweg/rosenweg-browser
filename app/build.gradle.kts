@@ -113,8 +113,10 @@ android {
 
     packaging {
         jniLibs {
-            // GeckoView-Bibliotheken nicht komprimieren (laedt sie direkt aus der APK)
-            useLegacyPackaging = false
+            // GeckoView-Bibliotheken gepackt: APK ~80 statt ~200 MB je Typ (Download je Telefon und
+            // Update, auch ueber den adb-Tunnel); dafuer entpackt Android sie bei der Installation
+            // (~70 MB mehr Speicher). Entscheid Stefan 20.12.2026.
+            useLegacyPackaging = true
         }
     }
 

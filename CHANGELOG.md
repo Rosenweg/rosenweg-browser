@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.2 (3)
+
+- APK gepackt: ~80 statt ~200 MB je Prozessor-Typ (GeckoView-Bibliotheken komprimiert).
+
 ## 0.1.1 (2)
 
 - Lesezeichen gehen wieder: Anfragen an Rosenweg Gerät geben den Paketnamen mit (ohne ihn
