@@ -78,6 +78,45 @@ jobs:
               --notes "Browser-Erweiterung fuer Firefox (XPI, unsigniert: Signatur kommt von AMO) und Chromium/Chrome/Edge (ZIP fuer die Stores). Anleitung: erweiterung/README.md"
           fi
 
+      # Stationen und Windows-Domaene (Entscheid Stefan 20.12.2026): eigene CRX mit fester Kennung
+      # ceamikadobonmcbmnaooobmbabghnkkc (Schluessel ERWEITERUNG_CRX_SCHLUESSEL, oeffentlicher Teil
+      # unten im Manifest). Chromium holt Updates ueber update.xml am festen Vorab-Release
+      # "erweiterung-aktuell"; Richtlinie: ExtensionInstallForcelist "<kennung>;<update_url>".
+      - name: CRX fuer Stationen
+        env:
+          CRX_SCHLUESSEL: ${{ secrets.ERWEITERUNG_CRX_SCHLUESSEL }}
+          CHROMIUM_KEY: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxYjsczJvB2TGOHeOrgBVDodUcv7l51oYgXRtigOT1H6fjfHJN4KeuMub8eAs+jdNpfZXei6uO6J6iXrorEYh0RKebA5q+gidnNmV9arT2SDssp6NkM0T9UnpzNjdKdfUTJfbJTjqgVd6CoeRxuUjDqTAUhBgxu5XyWoUw9MTugjrkFaPEF0jOBWraoZwdiy54dUwh2DZQN7prwLxAzMXojor0gjR75nPtMgqPTcFV/HKSQdla+04C+7Hzjb4TG/1lnImtoUCt3NBCCLeqIPFaVkXneMa7xkU6cL+1UwnqAeCNI36KzATRAzyqLqbunDcyy/TH9uwFT7AGIdHUIkHmwIDAQAB"
+          KENNUNG: ceamikadobonmcbmnaooobmbabghnkkc
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$CRX_SCHLUESSEL" ]; then echo "::warning::ERWEITERUNG_CRX_SCHLUESSEL fehlt - keine CRX"; exit 0; fi
+          CHROME=$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)
+          [ -n "$CHROME" ] || { echo "::error::kein Chrome/Chromium zum Packen"; exit 1; }
+          Q="$RUNNER_TEMP/rosenweg-lesezeichen"
+          rm -rf "$Q" "$Q.crx"; cp -r dist/chromium "$Q"
+          node -e 'const f=process.argv[1];const m=JSON.parse(require("fs").readFileSync(f));m.key=process.env.CHROMIUM_KEY;require("fs").writeFileSync(f,JSON.stringify(m,null,2)+"\n")' "$Q/manifest.json"
+          K="$RUNNER_TEMP/crx.pem"; umask 077; printf '%s\n' "$CRX_SCHLUESSEL" > "$K"
+          "$CHROME" --headless=new --no-sandbox --pack-extension="$Q" --pack-extension-key="$K" >/dev/null 2>&1 || true
+          rm -f "$K"
+          [ -s "$Q.crx" ] || { echo "::error::CRX nicht erzeugt"; exit 1; }
+          CRX="dist/rosenweg-lesezeichen-$VERSION.crx"; mv "$Q.crx" "$CRX"
+          BASIS="https://github.com/$GITHUB_REPOSITORY/releases/download"
+          cat > dist/update.xml <<XML
+          <?xml version='1.0' encoding='UTF-8'?>
+          <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
+            <app appid='$KENNUNG'>
+              <updatecheck codebase='$BASIS/$TAG/rosenweg-lesezeichen-$VERSION.crx' version='$VERSION' />
+            </app>
+          </gupdate>
+          XML
+          gh release upload "$TAG" "$CRX" --clobber
+          # festes Vorab-Release nur fuer update.xml (nie "Latest", damit die APK-Releases vorne bleiben)
+          gh release view erweiterung-aktuell >/dev/null 2>&1 || gh release create erweiterung-aktuell \
+            --prerelease --title "Rosenweg Lesezeichen: Update-Adresse (Stationen)" \
+            --notes "update.xml fuer ExtensionInstallForcelist; zeigt auf die CRX des neuesten Releases erweiterung-v*." \
+            --target "$GITHUB_SHA"
+          gh release upload erweiterung-aktuell dist/update.xml --clobber
+
       # Firefox ohne Store (Entscheid Stefan 20.12.2026): AMO signiert "unlisted", die signierte XPI
       # kommt ans Release (Firefox installiert nur signierte Erweiterungen). Ohne Geheimnisse: Hinweis.
       - name: AMO signieren (unlisted)
