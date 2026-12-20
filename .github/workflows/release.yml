@@ -1,0 +1,39 @@
+# Release automatisch nach dem Merge auf main: laeuft, sobald die CI auf main gruen ist.
+# Neue Version = VERSION_NAME in gradle.properties hochzaehlen. Gibt es v<VERSION_NAME> schon,
+# passiert nichts. Sonst: Release-APK bauen, mit dem Rosenweg-Schluessel signieren (Org-Secrets
+# ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD),
+# Signatur pruefen, Release v<VERSION_NAME> anlegen und apps.yml starten (-> /apps).
+# Ohne Secrets endet der Lauf gruen mit Hinweis. Von Hand: gh workflow run release.yml
+# Dazu ein AAB fuer Google Play (play: true), Upload als Entwurf in "internal", sobald
+# die App in der Play Console besteht (Org-Secret PLAY_DIENSTKONTO_JSON); sonst nur Warnung + Artefakt.
+# Mehr: Rosenweg/Website, .github/workflows/android-release.yml
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+  packages: read
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    uses: Rosenweg/Website/.github/workflows/android-release.yml@main
+    with:
+      paket: ch.rosenweg4303.browser
+      # Google Play: ein AAB (Play teilt selbst nach Prozessor), Entwurf in internal
+      play: true
+      play_aufgabe: ':app:bundleRelease'
+      play_ordner: app/build/outputs/bundle/release
+      # GeckoView ~90 MB je Prozessor-Typ: eine APK je Typ (arm64-v8a, armeabi-v7a), die Anlage
+      # verteilt je Telefon die passende (Plan 3.7, Website pbx/README.md "Teil-APKs")
+      aufgabe: ':app:assembleRelease'
+      apk_ordner: app/build/outputs/apk/release
+      mehrere_apks: true
+    secrets: inherit

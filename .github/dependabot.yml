@@ -1,0 +1,48 @@
+version: 2
+
+registries:
+  maven-google:
+    type: maven-repository
+    url: "https://dl.google.com/dl/android/maven2/"
+
+  maven-central:
+    type: maven-repository
+    url: "https://repo.maven.apache.org/maven2"
+
+  mozilla:
+    type: maven-repository
+    url: "https://maven.mozilla.org/maven2/"
+
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    registries:
+      - maven-central
+      - maven-google
+      - mozilla
+    # taeglich: GeckoView bekommt Sicherheits-Updates im Release-Takt von Firefox (Plan 3.8);
+    # Punktversionen mergt geckoview-automerge.yml, neue Hauptversionen (alle 4 Wochen) von Hand
+    schedule:
+      interval: "daily"
+    groups:
+      geckoview:
+        patterns:
+          - "org.mozilla.geckoview:*"
+      uebrige:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "org.mozilla.geckoview:*"
+    commit-message:
+      prefix: "chore"
+      prefix-development: "chore"
+      include: "scope"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      prefix-development: "chore"
+      include: "scope"

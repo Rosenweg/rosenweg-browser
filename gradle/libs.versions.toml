@@ -1,0 +1,37 @@
+[versions]
+#jetbrains
+kotlin = "2.5.0"
+kotlinxCoroutines = "1.11.0"
+kotlinxSerialization = "1.13.0"
+#Mozilla: Release-Kanal, taeglich geprueft von .github/workflows/geckoview.yml (Plan 3.8)
+geckoview = "162.0.20261214154921"
+#Detekt
+detekt = "1.23.8"
+#AndroidX
+androidx-core = "1.20.0"
+#Gradle
+gradlePlugins-agp = "9.5.3"
+#build
+app-build-compileSDKVersion = "37"
+app-build-compileSDKMinor = "2"
+app-build-targetSDK = "36"
+# GeckoView 162 verlangt Android 8 (uses-sdk minSdkVersion=26 im AAR)
+app-build-minimumSDK = "26"
+app-build-javaVersion = "VERSION_25"
+app-build-kotlinJVMTarget = "25"
+
+[libraries]
+geckoview = { module = "org.mozilla.geckoview:geckoview", version.ref = "geckoview" }
+androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+junit = { module = "junit:junit", version = "4.13.2" }
+
+[plugins]
+# Nur auf den Klassenpfad (apply false): AGP 9 nutzt sonst sein eingebautes Kotlin-Gradle-Plugin,
+# das JVM-Target 25 nicht kennt. So gilt die Kotlin-Fassung oben.
+kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+android = { id = "com.android.application", version.ref = "gradlePlugins-agp" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }

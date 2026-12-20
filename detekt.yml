@@ -1,0 +1,66 @@
+build:
+  maxIssues: 0
+  weights:
+    complexity: 2
+    LongParameterList: 2
+    style: 1
+
+processors:
+  active: true
+  exclude:
+    - "FunctionCountProcessor"
+    - "PropertyCountProcessor"
+
+config:
+  validation: true
+
+complexity:
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 15
+    ignoreSimpleWhenEntries: true
+    excludes: ["**/test/**"]
+  NestedBlockDepth:
+    active: true
+    excludes: ["**/test/**"]
+  TooManyFunctions:
+    active: true
+    # Activities und Delegates: viele kleine private Helfer sind gewollt
+    thresholdInClasses: 20
+    ignorePrivate: true
+    ignoreOverridden: true
+  LongParameterList:
+    active: true
+    functionThreshold: 10
+    constructorThreshold: 8
+    ignoreDefaultParameters: true
+  LongMethod:
+    active: true
+    threshold: 120
+
+style:
+  MagicNumber:
+    active: true
+    ignoreEnums: true
+    # HTTP-Status (Bookmarks-REST) sind selbsterklaerend
+    ignoreNumbers: ["-1", "0", "1", "2", "42", "1000", "200", "299", "399", "401", "403", "404", "423"]
+    # Oberflaeche ist im Code gebaut (Abstaende in dp, Schriftgroessen): dort keine Konstanten je Zahl
+    excludes: ["**/test/**", "**/HauptActivity.kt", "**/LesezeichenActivity.kt", "**/Eingaben.kt"]
+  MaxLineLength:
+    active: true
+    maxLineLength: 120
+    excludePackageStatements: true
+    excludeImportStatements: true
+  ThrowsCount:
+    active: true
+    max: 5
+  ReturnCount:
+    active: true
+    max: 4
+    excludeGuardClauses: true
+    excludes: ["**/test/**", "**/androidTest/**"]
+
+naming:
+  FunctionNaming:
+    active: true
+    functionPattern: "[a-z][A-Za-z0-9]*"

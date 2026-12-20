@@ -1,0 +1,26 @@
+# GeckoView-Punktversionen (Sicherheits-Updates, z.B. 162.0.x) automatisch mergen, sobald die CI
+# gruen ist. Neue Hauptversionen (163, 164 …) bleiben fuer einen Blick von Hand liegen.
+# Braucht in den Repo-Einstellungen "Allow auto-merge" und Branch-Schutz mit "CI / ci-gate".
+name: GeckoView automatisch
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'Rosenweg/rosenweg-browser'
+    runs-on: ubuntu-latest
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - name: Punktversion -> automatisch mergen
+        if: >-
+          steps.meta.outputs.dependency-group == 'geckoview' &&
+          steps.meta.outputs.update-type != 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR"

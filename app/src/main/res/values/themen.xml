@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Thema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/haupt</item>
+        <item name="android:colorAccent">@color/haupt</item>
+        <item name="android:colorBackground">@color/grund</item>
+        <item name="android:windowBackground">@color/grund</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_schwach</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+</resources>

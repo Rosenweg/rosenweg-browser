@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- RosenwegStil (rosenweg-basis): Hauptfarbe -->
+    <color name="haupt">#AF101A</color>
+    <color name="grund">#FFFBFF</color>
+    <color name="leiste">#F5EEEE</color>
+    <color name="text">#201A1A</color>
+    <color name="text_schwach">#6F5F5F</color>
+    <color name="kachel">#FFE9E7</color>
+</resources>

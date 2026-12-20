@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="haupt">#FFB4AA</color>
+    <color name="grund">#1A1111</color>
+    <color name="leiste">#2A2020</color>
+    <color name="text">#F1DEDC</color>
+    <color name="text_schwach">#D8C2BF</color>
+    <color name="kachel">#3B2A29</color>
+</resources>

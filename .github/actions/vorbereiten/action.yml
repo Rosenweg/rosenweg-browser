@@ -1,0 +1,86 @@
+name: Vorbereiten (Java, Gradle)
+description: >-
+  JDK 25 und Gradle-Cache einrichten; Maven Central ueber Googles Spiegel (GitHub-Runner
+  bekommen von repo.maven.apache.org oft HTTP 429). GeckoView kommt direkt von maven.mozilla.org
+  (settings.gradle.kts). Keine Rosenweg-Bibliotheken, darum kein Token fuer GitHub Packages.
+
+inputs:
+  java-version:
+    description: >-
+      JDK fuer Gradle. Standard 25 (Bytecode-Ziel). detekt 1.23.x laeuft nicht auf JDK 25
+      (Kotlin-Compiler darin kennt die Versionskennung nicht), darum nutzt der detekt-Job 21.
+    required: false
+    default: "25"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+      with:
+        java-version: ${{ inputs.java-version }}
+        distribution: temurin
+    - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
+    - name: Maven-Central-Spiegel fuer Gradle
+      shell: bash
+      run: |
+        # Eigene Runner setzen GRADLE_USER_HOME je Runner; Gradle liest init.d nur von dort, nicht
+        # aus ~/.gradle.
+        gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+        mkdir -p "$gradle_home/init.d"
+        cat > "$gradle_home/init.d/maven-spiegel.gradle" <<'GRADLE'
+        // Maven Central drosselt GitHub-Runner (HTTP 429), auch ueber den Umweg des Plugin-Portals.
+        // Deshalb zuerst Google und Googles offizieller Maven-Central-Spiegel.
+        def spiegel = { h ->
+            h.maven {
+                name = 'MavenCentralSpiegel'
+                url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+                content {
+                    excludeGroup 'org.mozilla.geckoview'
+                    excludeGroupByRegex 'androidx\\..*'
+                    excludeGroupByRegex 'com\\.android\\..*'
+                    excludeGroupByRegex 'com\\.google\\.android\\..*'
+                }
+            }
+        }
+        beforeSettings { settings ->
+            settings.pluginManagement.repositories { h ->
+                h.google()
+                spiegel(h)
+            }
+            settings.dependencyResolutionManagement.repositories { h ->
+                spiegel(h)
+            }
+        }
+        // JitPack-Gruppen (com.github.*) nicht bei repo.maven.apache.org suchen:
+        // eine 429-Antwort auf die Suche bricht das Aufloesen ab. Was es von com.github.* wirklich
+        // auf Maven Central gibt (z.B. Glide), liefert der Spiegel, der vorher gefragt wird.
+        settingsEvaluated { settings ->
+            def filtern = { repos ->
+                repos.withType(MavenArtifactRepository).configureEach { r ->
+                    if (r.url.toString().contains('repo.maven.apache.org')) {
+                        r.content {
+                            excludeGroupByRegex 'com\\.github\\..*'
+                        }
+                    }
+                }
+            }
+            filtern(settings.dependencyResolutionManagement.repositories)
+            filtern(settings.pluginManagement.repositories)
+        }
+        GRADLE
+    # Plugins und Wrapper vorab holen, mit Wiederholung: bei vielen parallelen Jobs scheitert das
+    # Aufloesen der Gradle-Plugins gelegentlich am Netz ("Plugin ... was not found"). So bleibt rot
+    # fuer echte Fehler reserviert.
+    - name: Gradle vorbereiten (mit Wiederholung)
+      shell: bash
+      run: |
+        extra=""
+        for i in 1 2 3 4; do
+          if ./gradlew --quiet $extra help > "$RUNNER_TEMP/gradle-vorbereiten.log" 2>&1; then exit 0; fi
+          grep -iE "could not (get|head|resolve)|status code|timed out|connect" "$RUNNER_TEMP/gradle-vorbereiten.log" | head -5 || true
+          echo "::warning::Gradle-Vorbereitung Versuch $i gescheitert, neuer Versuch in $((i * 30)) s"
+          sleep $((i * 30))
+          extra="--refresh-dependencies --info"
+        done
+        cat "$RUNNER_TEMP/gradle-vorbereiten.log" | tail -60
+        exit 1
