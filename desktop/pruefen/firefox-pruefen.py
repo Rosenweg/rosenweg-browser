@@ -93,6 +93,16 @@ const fertig = arguments[arguments.length - 1];
       "extensions.formautofill.creditCards.enabled", "browser.toolbars.bookmarks.visibility",
       "app.update.auto",
     ].map((n) => [n, pref(n)])),
+    // Unter Windows steht die Einstellung nicht in den prefs, sondern je Installation in einer eigenen
+    // Datei; nur UpdateUtils liest sie auf allen Systemen richtig (CI Windows, 21.12.2026)
+    updates_auto: await (async () => {
+      try {
+        const { UpdateUtils } = ChromeUtils.importESModule("resource://gre/modules/UpdateUtils.sys.mjs");
+        return await UpdateUtils.getAppUpdateAutoEnabled();
+      } catch (e) {
+        return pref("app.update.auto").wert;
+      }
+    })(),
     erweiterung: addon ? { version: addon.version, aktiv: addon.isActive } : null,
     lesezeichen_menue: (await PlacesUtils.bookmarks.fetch({ parentGuid: PlacesUtils.bookmarks.menuGuid, index: 0 })) ? "nicht leer" : "leer",
     lesezeichen_leiste: (await PlacesUtils.bookmarks.fetch({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, index: 0 })) ? "nicht leer" : "leer",
@@ -184,7 +194,7 @@ def main():
     pruefe("rosenweg4303.ch" in str(p["browser.startup.homepage"]["wert"]), "Startseite Rosenweg")
     pruefe(e["lesezeichen_menue"] == "leer" and e["lesezeichen_leiste"] == "leer", "keine Standard-Lesezeichen")
     if "DisableAppUpdate" not in soll:
-        pruefe(p["app.update.auto"]["wert"] is True, "automatische Updates an")
+        pruefe(e["updates_auto"] is True, "automatische Updates an")
     if e["erweiterung"]:
         pruefe(e["erweiterung"]["aktiv"], f"Rosenweg Lesezeichen {e['erweiterung']['version']} installiert und aktiv")
     elif arg.erweiterung_pflicht:
