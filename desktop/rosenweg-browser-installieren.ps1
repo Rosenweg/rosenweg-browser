@@ -85,13 +85,25 @@ function Signatur-Gpg([string]$Summen, [string]$Asc, [string]$Schluessel) {
     $heim = Join-Path (Split-Path $Summen) 'gnupg'
     New-Item -ItemType Directory -Path $heim | Out-Null
     $env:GNUPGHOME = $heim
+    # Meldungen auf stderr sind hier kein Abbruch: das gpg von Git (MSYS) versteht den Windows-Pfad in
+    # GNUPGHOME nicht und kann gar nicht erst importieren (CI, 21.12.2026). Dann ist gpg nicht brauchbar,
+    # geprueft wird weiter ueber SHA-512 und Authenticode. Scheitert erst die Pruefung selbst, ist das ernst.
+    $vorher = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     try {
-        & $gpg.Source --batch -q --import $Schluessel 2>$null
-        $status = & $gpg.Source --batch --status-fd 1 --verify $Asc $Summen 2>$null
-        if (-not ($status | Where-Object { $_ -match "^\[GNUPG:\] VALIDSIG .* $MozillaFpr$" })) {
-            Fehler 'GPG-Signatur von SHA512SUMS ungueltig oder nicht von Mozilla'
+        & $gpg.Source --batch -q --import $Schluessel 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'GPG hier nicht nutzbar, Pruefung ueber SHA-512 und Authenticode'
+            return $false
         }
-    } finally { Remove-Item Env:\GNUPGHOME }
+        $status = & $gpg.Source --batch --status-fd 1 --verify $Asc $Summen 2>$null
+    } finally {
+        $ErrorActionPreference = $vorher
+        Remove-Item Env:\GNUPGHOME
+    }
+    if (-not ($status | Where-Object { $_ -match "^\[GNUPG:\] VALIDSIG .* $MozillaFpr$" })) {
+        Fehler 'GPG-Signatur von SHA512SUMS ungueltig oder nicht von Mozilla'
+    }
     return $true
 }
 
