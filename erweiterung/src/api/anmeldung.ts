@@ -52,8 +52,11 @@ export interface Pkce {
   url: string;
 }
 
-/** Anmelde-Adresse fuer launchWebAuthFlow. ruecksprung = identity.getRedirectURL(). */
-export async function anmeldeStart(ruecksprung: string): Promise<Pkce> {
+/**
+ * Anmelde-Adresse fuer launchWebAuthFlow. ruecksprung = identity.getRedirectURL().
+ * formPost: Code und State kommen als Formular statt als Weiterleitung (stiller Weg, siehe stillesToken).
+ */
+export async function anmeldeStart(ruecksprung: string, formPost = false): Promise<Pkce> {
   const verifier = zufall(48);
   const state = zufall(24);
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
@@ -66,6 +69,7 @@ export async function anmeldeStart(ruecksprung: string): Promise<Pkce> {
     code_challenge: challenge,
     code_challenge_method: "S256",
   });
+  if (formPost) p.set("response_mode", "form_post");
   return { verifier, state, url: `${KONFIG.authentik}/authorize/?${p.toString()}` };
 }
 
@@ -104,6 +108,9 @@ const KERBEROS_FLOW = `${AUTHENTIK}/api/v3/flows/executor/default-source-authent
 /**
  * Still anmelden, ganz ohne Fenster: zuerst die Kerberos-Quelle (meldet auf den Stationen bei Authentik an
  * und setzt das Sitzungs-Cookie), dann Authorize und den Autorisierungs-Flow ueber die Flow-API.
+ * response_mode=form_post ist noetig: sonst leitet Authentik mit Sitzung sofort per 302 auf den Ruecksprung
+ * weiter, fetch folgte dem bis zu *.chromiumapp.org und der Code ginge ins Netz. Mit form_post bleibt alles
+ * bei Authentik, der Flow liefert Code und State als "ak-stage-autosubmit" (gemessen auf VM 117, 21.12.2026).
  * launchWebAuthFlow taugt dafuer nicht: es laeuft in einem eigenen Speicherbereich ohne die Cookies des
  * Profils und fuehrt den Kerberos-Weg nie aus, Authentik zeigt dort nur die Passwortseite.
  * Klappt etwas nicht (keine Sitzung, Zustimmung noetig), gibt es einen AnmeldeFehler und nichts geht auf.
@@ -119,7 +126,7 @@ export async function stillesToken(netz: Netz, ruecksprung: string, kerberos = t
       // weiter
     }
   }
-  const pkce = await anmeldeStart(ruecksprung);
+  const pkce = await anmeldeStart(ruecksprung, true);
   // Authorize legt den Flow-Plan in der Sitzung ab und leitet auf /if/flow/<slug>/?<query> weiter
   const r = await sicher(() => netz(pkce.url, mitCookies));
   const ziel = new URL(r.url || pkce.url);
@@ -127,11 +134,16 @@ export async function stillesToken(netz: Netz, ruecksprung: string, kerberos = t
   if (!slug || slug === "default-authentication-flow") throw new AnmeldeFehler("Keine Sitzung bei Authentik");
   const api = `${AUTHENTIK}/api/v3/flows/executor/${slug}/?query=${encodeURIComponent(ziel.search.replace(/^\?/, ""))}`;
   const f = await sicher(() => netz(api, { ...mitCookies, headers: { Accept: "application/json" } }));
-  const j = (await json(f)) as { component?: unknown; to?: unknown } | null;
-  if (!f.ok || j?.component !== "xak-flow-redirect" || typeof j.to !== "string" || !j.to.startsWith(ruecksprung)) {
+  const j = (await json(f)) as { component?: unknown; url?: unknown; attrs?: Record<string, unknown> } | null;
+  if (!f.ok || j?.component !== "ak-stage-autosubmit" || j.url !== ruecksprung || typeof j.attrs !== "object") {
     throw new AnmeldeFehler("Stille Anmeldung nicht möglich");
   }
-  return tokenHolen(netz, j.to, pkce, ruecksprung);
+  const antwort = new URL(ruecksprung);
+  for (const k of ["code", "state", "error"]) {
+    const v = j.attrs[k];
+    if (typeof v === "string") antwort.searchParams.set(k, v);
+  }
+  return tokenHolen(netz, antwort.toString(), pkce, ruecksprung);
 }
 
 /**

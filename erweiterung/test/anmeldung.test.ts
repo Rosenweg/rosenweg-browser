@@ -150,8 +150,9 @@ describe("Anmeldung", () => {
 
     it("holt das Token ueber Kerberos und die Flow-API, mit Cookies", async () => {
       const { netz, aufrufe } = authentik("default-provider-authorization-implicit-consent", (state) => ({
-        component: "xak-flow-redirect",
-        to: `${RUECK}?code=c1&state=${state}`,
+        component: "ak-stage-autosubmit",
+        url: RUECK,
+        attrs: { code: "c1", state },
       }));
       expect(await stillesToken(netz, RUECK)).toBe("still");
       expect(aufrufe.map((a) => new URL(a.url).pathname)).toEqual([
@@ -165,6 +166,8 @@ describe("Anmeldung", () => {
       // query = die Parameter von Authorize, sonst kennt Authentik den Plan nicht
       const query = new URL(aufrufe[3]!.url).searchParams.get("query") ?? "";
       expect(new URLSearchParams(query).get("client_id")).toBe(KONFIG.clientId);
+      expect(new URLSearchParams(query).get("response_mode")).toBe("form_post");
+      expect(aufrufe[4]!.init.body).toContain("code=c1");
       expect(aufrufe[4]!.init.credentials).toBe("omit");
     });
 
@@ -174,15 +177,20 @@ describe("Anmeldung", () => {
       expect(aufrufe).toHaveLength(1);
     });
 
+    it("falscher state wird abgelehnt", async () => {
+      const t = authentik("s", () => ({ component: "ak-stage-autosubmit", url: RUECK, attrs: { code: "c", state: "fremd" } }));
+      await expect(stillesToken(t.netz, RUECK, false)).rejects.toThrow("abgelaufen");
+    });
+
     it("verlangt der Flow etwas (Zustimmung, fremdes Ziel), bleibt es still beim Fehler", async () => {
       const zustimmung = authentik("x-consent", () => ({ component: "ak-stage-consent" }));
       await expect(stillesToken(zustimmung.netz, RUECK, false)).rejects.toThrow("nicht möglich");
-      const fremd = authentik("x", () => ({ component: "xak-flow-redirect", to: "https://boese.example/?code=1" }));
+      const fremd = authentik("x", () => ({ component: "ak-stage-autosubmit", url: "https://boese.example/", attrs: { code: "1" } }));
       await expect(stillesToken(fremd.netz, RUECK, false)).rejects.toThrow("nicht möglich");
     });
 
     it("ein Fehler der Kerberos-Quelle haelt nicht auf", async () => {
-      const gut = authentik("s", (state) => ({ component: "xak-flow-redirect", to: `${RUECK}?code=c&state=${state}` }));
+      const gut = authentik("s", (state) => ({ component: "ak-stage-autosubmit", url: RUECK, attrs: { code: "c", state } }));
       const netz = (url: string, init: RequestInit) =>
         url.includes("/source/kerberos/") ? Promise.reject(new TypeError("offline")) : gut.netz(url, init);
       expect(await stillesToken(netz, RUECK)).toBe("still");

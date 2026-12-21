@@ -120,7 +120,7 @@ Die Richtlinie setzt `os-stationen` (`roles/desktop/parts/65-browser.sh`) bzw. d
 Kerberos für `authentik.rosenweg4303.ch` erlauben (`AuthServerAllowlist`, bei den Stationen schon
 gesetzt). Ohne Zugang meldet sich die Erweiterung still an, beim Start und danach höchstens alle
 15 Minuten: zuerst die Kerberos-Quelle von Authentik (wie die Website), dann Authorize und der
-Autorisierungs-Flow über die Flow-API, alles per `fetch` mit den Cookies des Profils. Ein Fenster geht
+Autorisierungs-Flow über die Flow-API (`response_mode=form_post`, Code kommt als `ak-stage-autosubmit`), alles per `fetch` mit den Cookies des Profils. Ein Fenster geht
 dabei nie auf; `launchWebAuthFlow` taugt dafür nicht, weil es einen eigenen Speicherbereich ohne die
 Authentik-Sitzung hat und dort nur die Passwortseite erscheint. Erst wenn die stille Anmeldung nach der
 Installation scheitert, öffnen sich die Einstellungen. Wer sich selbst abmeldet, wird nicht mehr still
