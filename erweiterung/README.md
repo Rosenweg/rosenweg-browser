@@ -71,6 +71,11 @@ Rechners kann man in den Einstellungen der Erweiterung setzen (gilt ab der näch
 Später: auf das Rosenweg-Symbol in der Symbolleiste klicken (Status, „Jetzt abgleichen“, Abmelden).
 Fehlt das Symbol: Erweiterungen-Knopf (Puzzleteil) → bei „Rosenweg Lesezeichen“ **An Symbolleiste anheften**.
 
+Einfacher: der **Rosenweg Browser** für Windows, macOS und Linux (`desktop/README.md`) bringt die
+Erweiterung schon mit und hält sie aktuell. Dafür hängt jedes Release die signierte XPI zusätzlich
+unter festem Namen an das Vorab-Release `erweiterung-aktuell`
+(`rosenweg-lesezeichen-firefox-signiert.xpi` und das Update-Manifest `updates.json`).
+
 ### Chrome
 
 Vorerst nicht verfügbar: Chrome und Edge brauchen für die Anmeldung die feste Kennung aus dem Store,

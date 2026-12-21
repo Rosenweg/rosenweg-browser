@@ -1,0 +1,68 @@
+# Release des Rosenweg Browsers fuer den Desktop (desktop/): Installer fuer Linux, Windows und macOS.
+# Ausloeser: Tag desktop-v<version>, z.B. desktop-v0.1.0. Vorher desktop/VERSION hochzaehlen und
+# auf main mergen; der Tag muss dazu passen.
+# Haengt die drei Installer (Version eingesetzt), das ZIP mit Richtlinien und Symbolen und
+# SHA256SUMS an ein GitHub-Release. Nie "Latest": das APK-Release bleibt vorne.
+# Firefox selbst wird nicht verteilt; die Installer laden es bei Mozilla.
+name: Desktop
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Vorhandener Tag desktop-v<version> (nochmals bauen und anhaengen)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  wahl:
+    uses: Rosenweg/rosenweg-basis/.github/workflows/runner-wahl.yml@main
+    secrets:
+      PAKETE_APP_ID: ${{ secrets.PAKETE_APP_ID }}
+      PAKETE_APP_KEY: ${{ secrets.PAKETE_APP_KEY }}
+
+  release:
+    needs: wahl
+    runs-on: ${{ fromJSON(needs.wahl.outputs.linux) }}
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Tag passt zur Version?
+        run: |
+          VERSION=$(cat desktop/VERSION)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          [[ "$TAG" == "desktop-v$VERSION" ]] || { echo "::error::Tag $TAG passt nicht zu desktop/VERSION $VERSION"; exit 1; }
+
+      - name: Pruefen
+        run: |
+          shellcheck -s sh desktop/*.sh desktop/pruefen/*.sh desktop/symbole/*.sh
+          python3 -m pip install --quiet --user jsonschema
+          python3 desktop/pruefen/richtlinien-pruefen.py
+
+      - name: Paket bauen
+        run: sh desktop/paket.sh
+
+      - name: GitHub-Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd desktop/dist
+          DATEIEN="rosenweg-browser-desktop-$VERSION.zip rosenweg-browser-installieren.sh rosenweg-browser-installieren-macos.sh rosenweg-browser-installieren.ps1 SHA256SUMS"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $DATEIEN --clobber
+          else
+            gh release create "$TAG" $DATEIEN --latest=false --title "Rosenweg Browser Desktop $VERSION" \
+              --notes "Rosenweg Browser fuer Windows, macOS und Linux: richtet das offizielle Firefox ESR von Mozilla mit den Rosenweg-Einstellungen und der Erweiterung Rosenweg Lesezeichen ein. ZIP herunterladen, entpacken, Installer starten. Anleitung: desktop/README.md"
+          fi
