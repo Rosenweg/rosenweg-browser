@@ -1,0 +1,84 @@
+{
+  "policies": {
+    "AppAutoUpdate": true,
+    "ExtensionUpdate": true,
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisableDefaultBrowserAgent": true,
+    "DontCheckDefaultBrowser": true,
+    "DisableAccounts": true,
+    "NoDefaultBookmarks": true,
+    "DisplayBookmarksToolbar": "always",
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "BlockAboutConfig": true,
+    "PasswordManagerEnabled": false,
+    "AutofillAddressEnabled": false,
+    "AutofillCreditCardEnabled": false,
+    "DisableFormHistory": true,
+    "SearchEngines": {
+      "Default": "DuckDuckGo"
+    },
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Category": "strict"
+    },
+    "Homepage": {
+      "URL": "https://www.rosenweg4303.ch/",
+      "StartPage": "homepage"
+    },
+    "FirefoxHome": {
+      "SponsoredTopSites": false,
+      "SponsoredStories": false,
+      "Stories": false,
+      "Locked": true
+    },
+    "FirefoxSuggest": {
+      "WebSuggestions": false,
+      "SponsoredSuggestions": false,
+      "OnlineEnabled": false,
+      "Locked": true
+    },
+    "UserMessaging": {
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false,
+      "Locked": true
+    },
+    "AIControls": {
+      "SidebarChatbot": {
+        "Value": "blocked",
+        "Locked": true
+      }
+    },
+    "Permissions": {
+      "Notifications": {
+        "BlockNewRequests": true
+      }
+    },
+    "Preferences": {
+      "privacy.globalprivacycontrol.enabled": {
+        "Value": true,
+        "Status": "locked"
+      },
+      "browser.safebrowsing.phishing.enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.safebrowsing.malware.enabled": {
+        "Value": true,
+        "Status": "default"
+      }
+    },
+    "ExtensionSettings": {
+      "lesezeichen@rosenweg4303.ch": {
+        "installation_mode": "force_installed",
+        "install_url": "https://github.com/Rosenweg/rosenweg-browser/releases/download/erweiterung-aktuell/rosenweg-lesezeichen-firefox-signiert.xpi",
+        "update_url": "https://github.com/Rosenweg/rosenweg-browser/releases/download/erweiterung-aktuell/updates.json",
+        "default_area": "navbar"
+      }
+    }
+  }
+}

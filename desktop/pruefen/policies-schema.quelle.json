@@ -1,0 +1,8 @@
+{
+  "beschreibung": "Richtlinien-Schema von Mozilla mit x-compatibility je Kanal, Stand der Firefox-Administratorreferenz",
+  "repo": "https://github.com/mozilla/enterprise-admin-reference",
+  "datei": "schema/policies-schema.json",
+  "commit": "294c387ccefe6862752e6588555bff5015f4bc7d",
+  "geholt": "2026-12-21",
+  "upstream": "https://github.com/mozilla/enterprise-firefox/blob/2cfe826e85515fec0a329c4d22d801263de0c163/browser/components/enterprisepolicies/schemas/policies-schema.json"
+}
