@@ -11,3 +11,7 @@
 keystore.jks
 keystore.properties
 .kotlin/
+/desktop/dist/
+
+# Python-Zwischenstaende der Pruefskripte
+__pycache__/

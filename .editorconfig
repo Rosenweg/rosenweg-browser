@@ -20,3 +20,6 @@ continuation_indent_size = 4
 [*.kt]
 ij_kotlin_name_count_to_use_star_import = 5
 ij_kotlin_name_count_to_use_star_import_for_members = 5
+
+[*.{cmd,bat}]
+end_of_line = crlf

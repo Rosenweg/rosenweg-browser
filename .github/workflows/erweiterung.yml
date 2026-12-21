@@ -4,6 +4,8 @@
 # Baut XPI (Firefox) und ZIP (Chromium, Chrome, Edge) und haengt beide an ein GitHub-Release.
 #
 # Firefox: AMO signiert "unlisted" (ohne Store-Eintrag), sobald AMO_JWT_* gesetzt sind.
+# Die signierte XPI haengt zusaetzlich unter festem Namen mit updates.json am Vorab-Release
+# erweiterung-aktuell (fuer den Rosenweg Browser am Desktop, desktop/).
 # Store-Uploads sind vorbereitet, aber auskommentiert, bis die Konten und Schluessel stehen
 # (legt Stefan als Repo-Geheimnisse an):
 #   AMO (addons.mozilla.org):  AMO_JWT_ISSUER, AMO_JWT_SECRET   (Entwickler-Hub, API-Schluessel)
@@ -78,6 +80,21 @@ jobs:
               --notes "Browser-Erweiterung fuer Firefox (XPI, unsigniert: Signatur kommt von AMO) und Chromium/Chrome/Edge (ZIP fuer die Stores). Anleitung: erweiterung/README.md"
           fi
 
+      # Festes Vorab-Release "erweiterung-aktuell" mit Dateien unter festem Namen (nie "Latest", damit
+      # die APK-Releases vorne bleiben): update.xml fuer Chromium (Stationen), fuer Firefox die
+      # signierte XPI und updates.json (Rosenweg Browser Desktop, desktop/richtlinien/policies.json).
+      - name: Vorab-Release erweiterung-aktuell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTIZEN="Feste Adressen der neuesten Rosenweg Lesezeichen: update.xml (Chromium, ExtensionInstallForcelist), rosenweg-lesezeichen-firefox-signiert.xpi und updates.json (Firefox, ExtensionSettings install_url/update_url). Zeigt immer auf das neueste Release erweiterung-v*."
+          if gh release view erweiterung-aktuell >/dev/null 2>&1; then
+            gh release edit erweiterung-aktuell --notes "$NOTIZEN" --latest=false
+          else
+            gh release create erweiterung-aktuell --prerelease --latest=false \
+              --title "Rosenweg Lesezeichen: Update-Adressen" --notes "$NOTIZEN" --target "$GITHUB_SHA"
+          fi
+
       # Stationen und Windows-Domaene (Entscheid Stefan 20.12.2026): eigene CRX mit fester Kennung
       # ceamikadobonmcbmnaooobmbabghnkkc (Schluessel ERWEITERUNG_CRX_SCHLUESSEL, oeffentlicher Teil
       # unten im Manifest). Chromium holt Updates ueber update.xml am festen Vorab-Release
@@ -110,11 +127,6 @@ jobs:
           </gupdate>
           XML
           gh release upload "$TAG" "$CRX" --clobber
-          # festes Vorab-Release nur fuer update.xml (nie "Latest", damit die APK-Releases vorne bleiben)
-          gh release view erweiterung-aktuell >/dev/null 2>&1 || gh release create erweiterung-aktuell \
-            --prerelease --title "Rosenweg Lesezeichen: Update-Adresse (Stationen)" \
-            --notes "update.xml fuer ExtensionInstallForcelist; zeigt auf die CRX des neuesten Releases erweiterung-v*." \
-            --target "$GITHUB_SHA"
           gh release upload erweiterung-aktuell dist/update.xml --clobber
 
       # Firefox ohne Store (Entscheid Stefan 20.12.2026): AMO signiert "unlisted", die signierte XPI
@@ -132,8 +144,18 @@ jobs:
           npx --yes web-ext@10.10.0 sign --channel=unlisted --source-dir=dist/firefox \
             --upload-source-code=dist/quelltext.zip --artifacts-dir=dist/signiert --approval-timeout=900000
           SIGNIERT=$(ls dist/signiert/*.xpi | head -n 1)
-          cp "$SIGNIERT" "dist/rosenweg-lesezeichen-$VERSION-firefox-signiert.xpi"
-          gh release upload "$TAG" "dist/rosenweg-lesezeichen-$VERSION-firefox-signiert.xpi" --clobber
+          XPI="rosenweg-lesezeichen-$VERSION-firefox-signiert.xpi"
+          cp "$SIGNIERT" "dist/$XPI"
+          gh release upload "$TAG" "dist/$XPI" --clobber
+          # Rosenweg Browser Desktop: feste Adresse fuer die Erstinstallation (install_url) und
+          # Update-Manifest (update_url); Firefox holt neue Fassungen ueber updates.json, weil AMO
+          # fuer "unlisted" keine Updates verteilt. update_link zeigt auf die Datei dieses Releases.
+          cp "dist/$XPI" dist/rosenweg-lesezeichen-firefox-signiert.xpi
+          HASH=$(sha256sum "dist/$XPI" | cut -d ' ' -f 1)
+          LINK="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$XPI"
+          node -e 'const [v,l,h]=process.argv.slice(1);process.stdout.write(JSON.stringify({addons:{"lesezeichen@rosenweg4303.ch":{updates:[{version:v,update_link:l,update_hash:"sha256:"+h}]}}},null,2)+"\n")' \
+            "$VERSION" "$LINK" "$HASH" > dist/updates.json
+          gh release upload erweiterung-aktuell dist/rosenweg-lesezeichen-firefox-signiert.xpi dist/updates.json --clobber
 
       # ---------- Stores (vorbereitet, aktivieren sobald die Geheimnisse angelegt sind) ----------
       #

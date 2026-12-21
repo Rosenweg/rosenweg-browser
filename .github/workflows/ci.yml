@@ -2,6 +2,8 @@
 # bei jedem PR auf main und bei jedem Push auf main.
 # Erweiterung "Rosenweg Lesezeichen" (erweiterung/): eigener Job mit Node (lint, Typen, Tests, Bau),
 # nur wenn sich unter erweiterung/ etwas geaendert hat; die Android-Jobs laufen dafuer nicht.
+# Rosenweg Browser Desktop (desktop/): shellcheck, policies.json gegen Mozillas Schema, PowerShell-
+# Parser, und echte Installationstests unter Linux, Windows und macOS (Firefox kopflos, Marionette).
 # Ohne Rosenweg-Bibliotheken: GeckoView kommt von maven.mozilla.org, der Rest von Google/Maven Central.
 # Lint und detekt laufen mit den Baselines im Repo; neue Funde sind echte Funde.
 # Fuer Branch-Schutz genuegt der Check "CI / ci-gate".
@@ -42,6 +44,7 @@ jobs:
     outputs:
       run_ci: ${{ github.event_name != 'pull_request' || steps.filter.outputs.code == 'true' }}
       erweiterung: ${{ github.event_name == 'workflow_dispatch' || steps.erweiterung.outputs.erweiterung == 'true' }}
+      desktop: ${{ github.event_name == 'workflow_dispatch' || steps.erweiterung.outputs.desktop == 'true' }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
         if: github.event_name == 'pull_request'
@@ -58,6 +61,8 @@ jobs:
               - '!LICENSE'
               - '!erweiterung/**'
               - '!.github/workflows/erweiterung.yml'
+              - '!desktop/**'
+              - '!.github/workflows/desktop.yml'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.event_name == 'push'
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
@@ -67,6 +72,10 @@ jobs:
           filters: |
             erweiterung:
               - 'erweiterung/**'
+              - '.github/workflows/ci.yml'
+            desktop:
+              - 'desktop/**'
+              - 'assets/logo/**'
               - '.github/workflows/ci.yml'
 
   wrapper-validation:
@@ -177,13 +186,92 @@ jobs:
             erweiterung/dist/*.zip
           if-no-files-found: error
 
+  # Rosenweg Browser Desktop: statische Pruefungen und Installationstest unter Linux
+  desktop:
+    name: desktop (Linux)
+    needs: [changes, wahl]
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ${{ fromJSON(needs.wahl.outputs.linux) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: shellcheck
+        run: shellcheck -s sh desktop/*.sh desktop/pruefen/*.sh desktop/symbole/*.sh
+      - name: policies.json gegen Mozillas Schema (Kopie im Repo)
+        run: |
+          python3 -m pip install --quiet --user jsonschema
+          python3 desktop/pruefen/richtlinien-pruefen.py
+      # Neues Schema von Mozilla: meldet frisch veraltete Richtlinien, ohne die CI zu sperren
+      - name: policies.json gegen das neueste Schema
+        continue-on-error: true
+        run: python3 desktop/pruefen/richtlinien-pruefen.py --aktuell
+      - name: PowerShell (Parser, PSScriptAnalyzer)
+        shell: pwsh
+        run: |
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Scope CurrentUser -Force }
+          ./desktop/pruefen/powershell-pruefen.ps1
+      - name: Release-Paket bauen
+        run: sh desktop/paket.sh
+      - name: Installieren, kopflos starten, Richtlinien pruefen, entfernen
+        timeout-minutes: 15
+        run: sh desktop/pruefen/linux-test.sh
+
+  desktop-windows:
+    name: desktop (Windows)
+    needs: [changes, wahl]
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ${{ fromJSON(needs.wahl.outputs.windows) }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Installieren (Windows PowerShell 5.1 wie bei den Leuten)
+        shell: powershell
+        run: ./desktop/rosenweg-browser-installieren.ps1 -OhneDesktop
+      - name: Kopflos starten und Richtlinien pruefen
+        shell: pwsh
+        run: |
+          $basis = Join-Path $env:LOCALAPPDATA 'Rosenweg Browser'
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'Rosenweg Browser.lnk'))) { throw 'Startmenue-Verknuepfung fehlt' }
+          python desktop/pruefen/firefox-pruefen.py (Join-Path $basis 'Firefox\firefox.exe') --profil (Join-Path $basis 'Profil')
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Entfernen
+        shell: powershell
+        run: |
+          ./desktop/rosenweg-browser-installieren.ps1 -Deinstallieren -ProfilLoeschen
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'Rosenweg Browser')) { throw 'Reste in LOCALAPPDATA' }
+
+  desktop-macos:
+    name: desktop (macOS)
+    needs: [changes]
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Installieren
+        run: sh desktop/rosenweg-browser-installieren-macos.sh
+      - name: Kopflos starten und Richtlinien pruefen
+        run: |
+          APP="$HOME/Applications/Rosenweg Browser.app"
+          python3 desktop/pruefen/firefox-pruefen.py "$APP/Contents/Helpers/Firefox.app/Contents/MacOS/firefox" \
+            --profil "$HOME/Library/Application Support/Rosenweg Browser/Profil"
+          # zur Doku: policies.json im Bundle bricht das Siegel der Code-Signatur (README, Grenzen)
+          codesign --verify --deep --strict "$APP/Contents/Helpers/Firefox.app" 2>&1 || true
+      - name: Entfernen
+        run: |
+          sh desktop/rosenweg-browser-installieren-macos.sh --deinstallieren --profil-loeschen
+          test ! -e "$HOME/Applications/Rosenweg Browser.app"
+
   ci-gate:
     if: always()
     runs-on: ${{ fromJSON(needs.wahl.outputs.linux) }}
-    needs: [changes, wrapper-validation, build, lint, detekt, erweiterung, wahl]
+    needs: [changes, wrapper-validation, build, lint, detekt, erweiterung, desktop, desktop-windows, desktop-macos, wahl]
     steps:
       - name: Alle Pruefungen gruen?
         run: |
+          for r in "${{ needs.desktop.result }}" "${{ needs.desktop-windows.result }}" "${{ needs.desktop-macos.result }}"; do
+            echo "desktop: $r"
+            [[ "$r" == "success" || "$r" == "skipped" ]] || exit 1
+          done
           echo "erweiterung: ${{ needs.erweiterung.result }}"
           [[ "${{ needs.erweiterung.result }}" == "success" || "${{ needs.erweiterung.result }}" == "skipped" ]] || exit 1
           echo "run_ci: ${{ needs.changes.outputs.run_ci }}"
