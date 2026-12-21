@@ -258,3 +258,6 @@ function Deinstallieren {
 }
 
 if ($Deinstallieren) { Deinstallieren } else { Installieren }
+# Fehler brechen oben mit throw ab. Hier ist alles gut gegangen; ohne exit gaebe PowerShell den Code des
+# letzten Programms zurueck (etwa gpg, das bewusst uebergangen wurde) und meldete Erfolg als Fehler.
+exit 0
