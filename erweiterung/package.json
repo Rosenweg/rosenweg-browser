@@ -1,6 +1,6 @@
 {
   "name": "rosenweg-lesezeichen",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Rosenweg Lesezeichen: gleicht die Lesezeichen des Browsers mit Nextcloud Bookmarks ab (Firefox, Chromium, Chrome, Edge)",
   "license": "GPL-3.0-or-later",

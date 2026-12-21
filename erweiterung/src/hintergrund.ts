@@ -13,6 +13,7 @@ import {
   appPasswortLoeschen,
   geraetName,
   neueGeraetKennung,
+  stillesToken,
   tokenHolen,
   widerrufenUeberPbx,
 } from "./api/anmeldung.js";
@@ -25,6 +26,8 @@ const ALARM = "abgleich";
 const TAKT_MINUTEN = 5;
 const BUENDELN_MS = 10_000;
 const ROT = "#D62828"; // Gruppenfarbe Bewohner
+/** stille Anmeldung beim Takt hoechstens so oft wiederholen (Rechner ohne Kerberos fragen sonst dauernd) */
+const STILL_PAUSE_MS = 15 * 60_000;
 
 const netz = (url: string, init: RequestInit): Promise<Response> => fetch(url, init);
 const lokal = new LokalSeite(ext.bookmarks, ZIEL);
@@ -60,7 +63,20 @@ function abgleich(antworten: Antworten = {}, automatisch = false): Promise<void>
   return laeuft;
 }
 
+/** per Richtlinie installiert (Stationen): der Betrieb hat entschieden, keine Rueckfrage zum ersten Abgleich */
+async function verwaltet(): Promise<boolean> {
+  try {
+    // getSelf braucht keine Berechtigung; aeltere Firefox kennen management im Hintergrund nicht
+    const m = (ext as Partial<typeof chrome>).management;
+    return m ? (await m.getSelf()).installType === "admin" : false;
+  } catch {
+    return false;
+  }
+}
+
 async function abgleichAusfuehren(antworten: Antworten, automatisch: boolean): Promise<void> {
+  // Zusammenfuehren loescht nichts, es fehlen danach nur Doppel; Massenloeschungen fragen weiterhin
+  if (antworten.erster === undefined && (await verwaltet())) antworten = { ...antworten, erster: true };
   const zugang = await lesen<Zugang>(SCHLUESSEL.zugang);
   const vorher = await lesen<Status>(SCHLUESSEL.status);
   if (!zugang) {
@@ -148,17 +164,15 @@ async function geraet(): Promise<string> {
   return geraetName(await browserName(), p.os);
 }
 
-/** Authentik-Token holen. interaktiv=false: still (Stationen mit Kerberos), sonst Fehler. */
+/**
+ * Authentik-Token holen. interaktiv=false: still ueber Kerberos bzw. eine bestehende Authentik-Sitzung
+ * (Stationen), ohne Fenster; geht das nicht, ein Fehler.
+ */
 async function authentikToken(interaktiv: boolean): Promise<string> {
   const ruecksprung = ext.identity.getRedirectURL();
+  if (!interaktiv) return stillesToken(netz, ruecksprung);
   const pkce = await anmeldeStart(ruecksprung);
-  const details: chrome.identity.WebAuthFlowDetails = { url: pkce.url, interactive: interaktiv };
-  if (ZIEL === "chromium" && !interaktiv) {
-    // Authentik leitet per JavaScript weiter: dem stillen Fenster Zeit lassen (Chromium 113+)
-    details.abortOnLoadForNonInteractive = false;
-    details.timeoutMsForNonInteractive = 15_000;
-  }
-  const antwort = await ext.identity.launchWebAuthFlow(details);
+  const antwort = await ext.identity.launchWebAuthFlow({ url: pkce.url, interactive: true });
   if (!antwort) throw new AnmeldeFehler("Anmeldung abgebrochen");
   return tokenHolen(netz, antwort, pkce, ruecksprung);
 }
@@ -180,12 +194,10 @@ async function abmelden(): Promise<void> {
   if (zugang) await appPasswortLoeschen(netz, zugang);
   // Aeltere Passwoerter dieser Installation (z.B. nach Neuinstallation) raeumt die PBX weg, wenn
   // sich still ein Token holen laesst (Stationen); sonst genuegt der Widerruf oben.
-  if (ZIEL === "chromium") {
-    try {
-      await widerrufenUeberPbx(netz, await authentikToken(false), await kennung());
-    } catch {
-      // still nicht moeglich: kein Fenster aufmachen
-    }
+  try {
+    await widerrufenUeberPbx(netz, await authentikToken(false), await kennung());
+  } catch {
+    // still nicht moeglich: kein Fenster aufmachen
   }
   // Lesezeichen bleiben im Browser (Plan 4.2), nur Zugang und Stand gehen
   await ext.storage.local.remove([SCHLUESSEL.zugang, SCHLUESSEL.stand]);
@@ -193,15 +205,23 @@ async function abmelden(): Promise<void> {
   await statusSetzen({ zustand: "abgemeldet" });
 }
 
-/** Beim Start ohne Zugang: auf Chromium still versuchen (Stationen melden sich ueber Kerberos an). */
-async function stillAnmelden(): Promise<void> {
-  if (ZIEL !== "chromium") return;
-  if (await lesen<Zugang>(SCHLUESSEL.zugang)) return;
-  if (await lesen<boolean>(SCHLUESSEL.bewusstAbgemeldet)) return;
+let stillVersucht = 0;
+
+/**
+ * Ohne Zugang still anmelden (Stationen: Kerberos). Beim Start immer, beim Takt hoechstens alle 15 min:
+ * das Ticket kann nach dem Browser kommen (Anmeldung, Netz). true = angemeldet.
+ */
+async function stillAnmelden(start: boolean): Promise<boolean> {
+  if (await lesen<Zugang>(SCHLUESSEL.zugang)) return true;
+  if (await lesen<boolean>(SCHLUESSEL.bewusstAbgemeldet)) return false;
+  if (!start && Date.now() - stillVersucht < STILL_PAUSE_MS) return false;
+  stillVersucht = Date.now();
   try {
     await anmelden(false);
+    return true;
   } catch {
     await statusSetzen({ zustand: "abgemeldet" });
+    return false;
   }
 }
 
@@ -242,19 +262,24 @@ ext.runtime.onMessage.addListener((n: Nachricht, absender, antworten: (a: Nachri
 });
 
 ext.alarms.onAlarm.addListener((a) => {
-  if (a.name === ALARM) void abgleich({}, true);
+  if (a.name !== ALARM) return;
+  void stillAnmelden(false).then(() => abgleich({}, true));
 });
 
-async function start(): Promise<void> {
+/** true = angemeldet */
+async function start(): Promise<boolean> {
   if (!(await ext.alarms.get(ALARM))) await ext.alarms.create(ALARM, { periodInMinutes: TAKT_MINUTEN });
-  await stillAnmelden();
+  const angemeldet = await stillAnmelden(true);
   await abgleich({}, true);
+  return angemeldet;
 }
 
 ext.runtime.onStartup.addListener(() => void start());
 ext.runtime.onInstalled.addListener((d) => {
-  void start();
-  if (d.reason === "install") void ext.runtime.openOptionsPage();
+  // Einstellungen nur zeigen, wenn die stille Anmeldung nicht gereicht hat
+  void start().then((angemeldet) => {
+    if (d.reason === "install" && !angemeldet) void ext.runtime.openOptionsPage();
+  });
 });
 
 ext.bookmarks.onCreated.addListener(baldAbgleichen);

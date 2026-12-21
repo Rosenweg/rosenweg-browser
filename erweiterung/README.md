@@ -118,7 +118,14 @@ installiert, als eigene CRX ohne Store (Entscheid 20.12.2026):
 
 Die Richtlinie setzt `os-stationen` (`roles/desktop/parts/65-browser.sh`) bzw. die GPO. Damit die Anmeldung dort ohne Klick geht, muss Chromium
 Kerberos für `authentik.rosenweg4303.ch` erlauben (`AuthServerAllowlist`, bei den Stationen schon
-gesetzt): die Erweiterung versucht beim Start ohne Zugang eine stille Anmeldung (nur Chromium).
+gesetzt). Ohne Zugang meldet sich die Erweiterung still an, beim Start und danach höchstens alle
+15 Minuten: zuerst die Kerberos-Quelle von Authentik (wie die Website), dann Authorize und der
+Autorisierungs-Flow über die Flow-API, alles per `fetch` mit den Cookies des Profils. Ein Fenster geht
+dabei nie auf; `launchWebAuthFlow` taugt dafür nicht, weil es einen eigenen Speicherbereich ohne die
+Authentik-Sitzung hat und dort nur die Passwortseite erscheint. Erst wenn die stille Anmeldung nach der
+Installation scheitert, öffnen sich die Einstellungen. Wer sich selbst abmeldet, wird nicht mehr still
+angemeldet. Per Richtlinie installiert (`installType` „admin“) fragt der erste Abgleich nicht nach,
+sondern führt zusammen (dabei geht nichts verloren); Massenlöschungen fragen weiterhin.
 
 Jedes Linux-Konto hat sein eigenes Browserprofil; die Erweiterung hält nur die Daten dieses Kontos.
 

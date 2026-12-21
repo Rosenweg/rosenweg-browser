@@ -95,6 +95,45 @@ export async function tokenHolen(netz: Netz, antwortUrl: string, pkce: Pkce, rue
   return j.access_token;
 }
 
+/** Herkunft von Authentik (ohne /application/o) */
+const AUTHENTIK = new URL(KONFIG.authentik).origin;
+/** Kerberos-Quelle: holt per SPNEGO das Ticket der Stationssitzung ab (wie js/authentik-auth.js der Website) */
+const KERBEROS_QUELLE = `${AUTHENTIK}/source/kerberos/ad-kerberos/`;
+const KERBEROS_FLOW = `${AUTHENTIK}/api/v3/flows/executor/default-source-authentication/?query=`;
+
+/**
+ * Still anmelden, ganz ohne Fenster: zuerst die Kerberos-Quelle (meldet auf den Stationen bei Authentik an
+ * und setzt das Sitzungs-Cookie), dann Authorize und den Autorisierungs-Flow ueber die Flow-API.
+ * launchWebAuthFlow taugt dafuer nicht: es laeuft in einem eigenen Speicherbereich ohne die Cookies des
+ * Profils und fuehrt den Kerberos-Weg nie aus, Authentik zeigt dort nur die Passwortseite.
+ * Klappt etwas nicht (keine Sitzung, Zustimmung noetig), gibt es einen AnmeldeFehler und nichts geht auf.
+ */
+export async function stillesToken(netz: Netz, ruecksprung: string, kerberos = true): Promise<string> {
+  const mitCookies: RequestInit = { credentials: "include", cache: "no-store", redirect: "follow" };
+  if (kerberos) {
+    // Fehler hier sind egal: ohne Ticket (kein Stationsrechner) geht es mit einer bestehenden Sitzung weiter
+    try {
+      await netz(KERBEROS_QUELLE, mitCookies);
+      await netz(KERBEROS_FLOW, { ...mitCookies, headers: { Accept: "application/json" } });
+    } catch {
+      // weiter
+    }
+  }
+  const pkce = await anmeldeStart(ruecksprung);
+  // Authorize legt den Flow-Plan in der Sitzung ab und leitet auf /if/flow/<slug>/?<query> weiter
+  const r = await sicher(() => netz(pkce.url, mitCookies));
+  const ziel = new URL(r.url || pkce.url);
+  const slug = /^\/if\/flow\/([\w-]+)\/?$/.exec(ziel.pathname)?.[1];
+  if (!slug || slug === "default-authentication-flow") throw new AnmeldeFehler("Keine Sitzung bei Authentik");
+  const api = `${AUTHENTIK}/api/v3/flows/executor/${slug}/?query=${encodeURIComponent(ziel.search.replace(/^\?/, ""))}`;
+  const f = await sicher(() => netz(api, { ...mitCookies, headers: { Accept: "application/json" } }));
+  const j = (await json(f)) as { component?: unknown; to?: unknown } | null;
+  if (!f.ok || j?.component !== "xak-flow-redirect" || typeof j.to !== "string" || !j.to.startsWith(ruecksprung)) {
+    throw new AnmeldeFehler("Stille Anmeldung nicht möglich");
+  }
+  return tokenHolen(netz, j.to, pkce, ruecksprung);
+}
+
 /**
  * App-Passwort fuer diese Installation holen. geraet: Anzeigename ("Firefox unter Linux"), daraus macht
  * die PBX "g<Kennung> Lesezeichen auf Firefox unter Linux - abc123".
