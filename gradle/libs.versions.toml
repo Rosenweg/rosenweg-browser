@@ -4,7 +4,7 @@ kotlin = "2.5.0"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerialization = "1.13.0"
 #Mozilla: Release-Kanal, taeglich geprueft von .github/workflows/geckoview.yml (Plan 3.8)
-geckoview = "162.0.20261214154921"
+geckoview = "162.0.20261218144139"
 #Detekt
 detekt = "1.23.8"
 #AndroidX
