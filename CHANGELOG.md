@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.3 (4)
+
+- Texte sprechen Nutzer mit «Sie» an.
+
 ## 0.1.2 (3)
 
 - APK gepackt: ~80 statt ~200 MB je Prozessor-Typ (GeckoView-Bibliotheken komprimiert).
