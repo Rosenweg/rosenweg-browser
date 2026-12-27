@@ -73,7 +73,7 @@ function zeigen(s: Status | undefined): void {
     : st.zustand === "laeuft"
       ? `Angemeldet als ${st.benutzer ?? "?"}. Abgleich läuft …`
       : st.zustand === "frage"
-        ? `Angemeldet als ${st.benutzer ?? "?"}. Abgleich wartet auf deine Antwort.`
+        ? `Angemeldet als ${st.benutzer ?? "?"}. Abgleich wartet auf Ihre Antwort.`
         : `Angemeldet als ${st.benutzer ?? "?"}.`;
   el.letzter.hidden = !st.letzter;
   if (st.letzter) {
